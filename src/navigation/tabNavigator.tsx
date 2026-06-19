@@ -1,9 +1,9 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { HomeScreen } from '../screens/home/HomeScreen';
-import { FridgeScreen } from '../screens/fridge/FridgeScreen';
-import { MealsScreen } from '../screens/meals/MealsScreen';
-import { TrackScreen } from '../screens/track/TrackScreen';
-import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import HomeScreen from '../screens/home/HomeScreen';
+import FridgeScreen from '../screens/fridge/FridgeScreen';
+import MealsScreen from '../screens/meals/MealsScreen';
+import TrackScreen from '../screens/track/TrackScreen';
+import ProfileScreen from '../screens/profile/ProfileScreen';
 import { Ionicons } from '@expo/vector-icons';
 
 const Tab = createBottomTabNavigator();

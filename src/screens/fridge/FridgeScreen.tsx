@@ -107,12 +107,6 @@ const FridgeScreen = () => {
              <Text style={styles.emptyState}>Great! Nothing expired yet.</Text>
            </View>
          )}
-       </View>
-     ) : (
-       <View style={styles.emptySection}>
-         <Text style={styles.emptyState}>Nothing expiring soon</Text>
-       </View>
-     )}
 
       {/* Expiring Soon Section */}
       {expiringSoon.length > 0 ? (
