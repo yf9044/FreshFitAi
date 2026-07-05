@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "FreshFit AI",
+    "slug": "freshfit-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0E13",
+    "splash": {
+      "backgroundColor": "#0A0E13"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "backgroundColor": "#0A0E13"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}

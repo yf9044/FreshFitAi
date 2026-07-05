@@ -1,408 +1,368 @@
-import React, { useState } from 'react';
-import { View, Text, FlatList, Dimensions, StyleSheet, TouchableOpacity } from 'react-native';
+import { useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../../components/ui/Card';
 import { PrimaryButton } from '../../components/ui/buttons/PrimaryButton';
-import { mockMealSuggestions, mockFridgeItems } from '../../mockData';
+import { SectionHeader } from '../../components/ui/SectionHeader';
+import { Chip } from '../../components/ui/Chip';
+import { ScreenContainer } from '../../components/ui/ScreenContainer';
+import { mockMealSuggestions } from '../../mockData';
+import { useAppStore } from '../../store/useAppStore';
 import { darkTheme } from '../../themes/darkTheme';
 import { MealSuggestion } from '../../types';
 
-const { width } = Dimensions.get('window');
+const MacroPill = ({ label, value, color }: { label: string; value: string; color: string }) => (
+  <View style={styles.macroPill}>
+    <View style={[styles.macroDot, { backgroundColor: color }]} />
+    <Text style={styles.macroPillValue}>{value}</Text>
+    <Text style={styles.macroPillLabel}>{label}</Text>
+  </View>
+);
 
 const MealsScreen = () => {
+  const fridgeItems = useAppStore((state) => state.fridgeItems);
   const [selectedMeal, setSelectedMeal] = useState<MealSuggestion | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleGenerateMeals = () => {
     setIsGenerating(true);
-    // Simulate API call delay
-    setTimeout(() => {
-      setIsGenerating(false);
-      // In a real app, this would fetch from AI service
-      // For now, we just show the mock meals
-    }, 1500);
+    setTimeout(() => setIsGenerating(false), 1500);
   };
 
-  const handleSelectMeal = (meal: MealSuggestion) => {
-    setSelectedMeal(meal);
-  };
-
-  const handleCloseMealDetail = () => {
-    setSelectedMeal(null);
-  };
+  const ingredientName = (foodId: string) =>
+    fridgeItems.find((item) => item.id === foodId)?.name ?? 'Pantry item';
 
   return (
-    <View style={styles.container}>
+    <ScreenContainer>
       <View style={styles.header}>
-        <Text style={styles.title}>AI Meal Generator</Text>
-        <PrimaryButton 
-          title="Generate Meals" 
-          onPress={handleGenerateMeals}
+        <View>
+          <Text style={styles.title}>Meals</Text>
+          <Text style={styles.subtitle}>AI recipes from your fridge</Text>
+        </View>
+        <PrimaryButton
+          title="Generate"
+          icon="sparkles"
+          size="sm"
           loading={isGenerating}
+          onPress={handleGenerateMeals}
         />
       </View>
 
-      {!isGenerating ? (
-        <View style={styles.mealsSection}>
-          <Text style={styles.sectionTitle}>Meals from Your Fridge</Text>
-          <FlatList
-            data={mockMealSuggestions}
-            keyExtractor={item => item.id}
-            renderItem={({ item }) => (
-              <TouchableOpacity 
-                onPress={() => handleSelectMeal(item)}
-                style={styles.mealCard}
-              >
-                <View style={styles.mealImageContainer}>
-                  {/* In a real app, this would be an Image component */}
-                  <View style={styles.mealImagePlaceholder}>
-                    <Text style={styles.mealImageText}>Meal Image</Text>
-                  </View>
-                </View>
+      {isGenerating ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={darkTheme.colors.primary} />
+          <Text style={styles.loadingText}>Cooking up personalized suggestions…</Text>
+        </View>
+      ) : (
+        <View style={styles.section}>
+          <SectionHeader title="Meals from Your Fridge" />
+          {mockMealSuggestions.map((meal) => (
+            <TouchableOpacity key={meal.id} activeOpacity={0.85} onPress={() => setSelectedMeal(meal)}>
+              <Card padding={0} style={styles.mealCard}>
+                <Image source={{ uri: meal.imageUrl }} style={styles.mealImage} />
                 <View style={styles.mealContent}>
-                  <Text style={styles.mealTitle}>{item.title}</Text>
-                  <View style={styles.mealMeta}>
-                    <Text style={styles.mealMetaText}>{item.prepTime + item.cookTime} min</Text>
-                    <Text style={styles.mealMetaText}>•</Text>
-                    <Text style={styles.mealMetaText}>{item.servings} servings</Text>
+                  <Text style={styles.mealTitle}>{meal.title}</Text>
+                  <View style={styles.mealMetaRow}>
+                    <Ionicons name="time-outline" size={13} color={darkTheme.colors.textSecondary} />
+                    <Text style={styles.mealMetaText}>{meal.prepTime + meal.cookTime} min</Text>
+                    <Ionicons name="people-outline" size={13} color={darkTheme.colors.textSecondary} />
+                    <Text style={styles.mealMetaText}>{meal.servings} servings</Text>
+                    <Ionicons name="flame-outline" size={13} color={darkTheme.colors.accent} />
+                    <Text style={styles.mealMetaText}>{meal.nutrition.calories} kcal</Text>
                   </View>
-                  <View style={styles.mealNutrition}>
-                    <Text style={styles.nutritionLabel}>Calories</Text>
-                    <Text style={styles.nutritionValue}>{item.nutrition.calories}</Text>
-                  </View>
-                  <View style={styles.mealTags}>
-                    {item.tags.map((tag, index) => (
-                      <Text key={index} style={styles.tag}>
-                        #{tag}
-                      </Text>
+                  <View style={styles.tagRow}>
+                    {meal.tags.map((tag) => (
+                      <Chip key={tag} label={tag} active color={darkTheme.colors.primary} />
                     ))}
                   </View>
                 </View>
-              </TouchableOpacity>
-            )}
-            ListEmptyComponent={
-              <Text style={styles.emptyState}>No meal suggestions available</Text>
-            }
-          />
-        </View>
-      ) : (
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Generating personalized meal suggestions...</Text>
+              </Card>
+            </TouchableOpacity>
+          ))}
         </View>
       )}
 
-      {/* Meal Detail Modal */}
-      {selectedMeal && (
-        <View style={styles.modalBackground}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Meal Details</Text>
-              <TouchableOpacity onPress={handleCloseMealDetail} style={styles.modalCloseButton}>
-                <Text style={styles.modalCloseText}>×</Text>
+      {/* Meal detail modal */}
+      <Modal visible={selectedMeal !== null} transparent animationType="slide">
+        {selectedMeal && (
+          <View style={styles.modalBackground}>
+            <View style={styles.modalContent}>
+              <Image source={{ uri: selectedMeal.imageUrl }} style={styles.detailImage} />
+              <TouchableOpacity
+                onPress={() => setSelectedMeal(null)}
+                style={styles.modalClose}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="close" size={20} color={darkTheme.colors.textPrimary} />
               </TouchableOpacity>
-            </View>
-            <View style={styles.modalBody}>
-              <View style={styles.detailImageContainer}>
-                {/* In a real app, this would be an Image component */}
-                <View style={styles.detailImagePlaceholder}>
-                  <Text style={styles.detailImageText}>Meal Image</Text>
-                </View>
-              </View>
-              <View style={styles.detailInfo}>
+              <ScrollView
+                style={styles.detailScroll}
+                contentContainerStyle={styles.detailBody}
+                showsVerticalScrollIndicator={false}
+              >
                 <Text style={styles.detailTitle}>{selectedMeal.title}</Text>
-                <View style={styles.detailMeta}>
-                  <Text style={styles.detailMetaText}>Prep: {selectedMeal.prepTime} min</Text>
-                  <Text style={styles.detailMetaText}>•</Text>
-                  <Text style={styles.detailMetaText}>Cook: {selectedMeal.cookTime} min</Text>
-                  <Text style={styles.detailMetaText}>•</Text>
-                  <Text style={styles.detailMetaText}>Servings: {selectedMeal.servings}</Text>
+                <View style={styles.mealMetaRow}>
+                  <Ionicons name="time-outline" size={13} color={darkTheme.colors.textSecondary} />
+                  <Text style={styles.mealMetaText}>
+                    Prep {selectedMeal.prepTime} min · Cook {selectedMeal.cookTime} min
+                  </Text>
+                  <Ionicons name="people-outline" size={13} color={darkTheme.colors.textSecondary} />
+                  <Text style={styles.mealMetaText}>{selectedMeal.servings} servings</Text>
                 </View>
-                <View style={styles.detailNutrition}>
-                  <Text style={styles.nutritionSectionTitle}>Nutrition per serving</Text>
-                  <View style={styles.nutritionRow}>
-                    <Text style={styles.nutritionLabel}>Calories</Text>
-                    <Text style={styles.nutritionValue}>{selectedMeal.nutrition.calories}</Text>
-                  </View>
-                  <View style={styles.nutritionRow}>
-                    <Text style={styles.nutritionLabel}>Protein</Text>
-                    <Text style={styles.nutritionValue}>{selectedMeal.nutrition.protein}g</Text>
-                  </View>
-                  <View style={styles.nutritionRow}>
-                    <Text style={styles.nutritionLabel}>Carbs</Text>
-                    <Text style={styles.nutritionValue}>{selectedMeal.nutrition.carbs}g</Text>
-                  </View>
-                  <View style={styles.nutritionRow}>
-                    <Text style={styles.nutritionLabel}>Fat</Text>
-                    <Text style={styles.nutritionValue}>{selectedMeal.nutrition.fat}g</Text>
-                  </View>
+
+                <View style={styles.macroRow}>
+                  <MacroPill
+                    label="kcal"
+                    value={`${selectedMeal.nutrition.calories}`}
+                    color={darkTheme.colors.accent}
+                  />
+                  <MacroPill
+                    label="protein"
+                    value={`${selectedMeal.nutrition.protein}g`}
+                    color={darkTheme.colors.primary}
+                  />
+                  <MacroPill
+                    label="carbs"
+                    value={`${selectedMeal.nutrition.carbs}g`}
+                    color={darkTheme.colors.secondary}
+                  />
+                  <MacroPill
+                    label="fat"
+                    value={`${selectedMeal.nutrition.fat}g`}
+                    color={darkTheme.colors.yellow}
+                  />
                 </View>
+
                 <Text style={styles.detailSectionTitle}>Ingredients</Text>
-                <View style={styles.ingredientsList}>
-                  {selectedMeal.ingredients.map((ing, index) => (
-                    <View key={index} style={styles.ingredientItem}>
-                      {/* In a real app, we would look up the food item by foodId */}
-                      <Text style={styles.ingredientText}>Ingredient {index + 1}</Text>
-                      <Text style={styles.ingredientText}>{ing.quantity} {ing.unit}</Text>
-                    </View>
-                  ))}
-                </View>
-                <Text style={styles.detailSectionTitle}>Instructions</Text>
-                <View style={styles.instructionsList}>
-                  {selectedMeal.instructions.map((step, index) => (
-                    <View key={index} style={styles.instructionItem}>
-                      <Text style={styles.instructionNumber}>{index + 1}.</Text>
-                      <Text style={styles.instructionText}>{step}</Text>
-                    </View>
-                  ))}
-                </View>
-                <View style={styles.detailTags}>
-                  {selectedMeal.tags.map((tag, index) => (
-                    <Text key={index} style={styles.tag}>
-                      #{tag}
+                {selectedMeal.ingredients.map((ing, index) => (
+                  <View key={index} style={styles.ingredientRow}>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={16}
+                      color={darkTheme.colors.primary}
+                    />
+                    <Text style={styles.ingredientName}>{ingredientName(ing.foodId)}</Text>
+                    <Text style={styles.ingredientQty}>
+                      {ing.quantity} {ing.unit}
                     </Text>
-                  ))}
-                </View>
-                <PrimaryButton 
-                  title="Add to Meal Plan" 
-                  onPress={handleCloseMealDetail}
-                  style={{ width: '100%', marginTop: darkTheme.spacing.lg }}
+                  </View>
+                ))}
+
+                <Text style={styles.detailSectionTitle}>Instructions</Text>
+                {selectedMeal.instructions.map((step, index) => (
+                  <View key={index} style={styles.instructionRow}>
+                    <View style={styles.stepBadge}>
+                      <Text style={styles.stepBadgeText}>{index + 1}</Text>
+                    </View>
+                    <Text style={styles.instructionText}>{step}</Text>
+                  </View>
+                ))}
+
+                <PrimaryButton
+                  title="Add to Meal Plan"
+                  icon="add-circle"
+                  onPress={() => setSelectedMeal(null)}
+                  style={styles.detailCta}
                 />
-              </View>
+              </ScrollView>
             </View>
           </View>
-        </View>
-      )}
-    </View>
+        )}
+      </Modal>
+    </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: darkTheme.colors.background,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: darkTheme.spacing.lg,
-    paddingTop: darkTheme.spacing.xxxl + 20, // Status bar
-    paddingBottom: darkTheme.spacing.md,
+    paddingHorizontal: darkTheme.spacing.xl,
+    paddingBottom: darkTheme.spacing.lg,
   },
   title: {
     fontSize: darkTheme.typography.h2.fontSize,
-    fontWeight: '600' as const,
+    fontWeight: darkTheme.typography.h2.fontWeight,
+    letterSpacing: darkTheme.typography.h2.letterSpacing,
     color: darkTheme.colors.textPrimary,
   },
-  mealsSection: {
-    paddingHorizontal: darkTheme.spacing.lg,
-    marginBottom: darkTheme.spacing.lg,
+  subtitle: {
+    fontSize: darkTheme.typography.body3.fontSize,
+    color: darkTheme.colors.textSecondary,
+    marginTop: 2,
   },
-  sectionTitle: {
-    fontSize: darkTheme.typography.h4.fontSize,
-    fontWeight: '600' as const,
-    color: darkTheme.colors.textPrimary,
-    marginBottom: darkTheme.spacing.sm,
+  section: {
+    paddingHorizontal: darkTheme.spacing.xl,
   },
   mealCard: {
-    flexDirection: 'row',
-    backgroundColor: darkTheme.colors.surface,
-    borderRadius: darkTheme.borderRadius.md,
-    padding: darkTheme.spacing.md,
-    marginBottom: darkTheme.spacing.sm,
+    marginBottom: darkTheme.spacing.lg,
   },
-  mealImageContainer: {
-    width: 80,
-    height: 80,
-    marginRight: darkTheme.spacing.md,
-  },
-  mealImagePlaceholder: {
-    flex: 1,
+  mealImage: {
+    width: '100%',
+    height: 150,
     backgroundColor: darkTheme.colors.surfaceVariant,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: darkTheme.borderRadius.sm,
-  },
-  mealImageText: {
-    fontSize: darkTheme.typography.caption.fontSize,
-    color: darkTheme.colors.textDisabled,
   },
   mealContent: {
-    flex: 1,
+    padding: darkTheme.spacing.lg,
   },
   mealTitle: {
     fontSize: darkTheme.typography.h5.fontSize,
-    fontWeight: '600' as const,
+    fontWeight: '700',
     color: darkTheme.colors.textPrimary,
-    marginBottom: darkTheme.spacing.xs,
-  },
-  mealMeta: {
-    flexDirection: 'row',
     marginBottom: darkTheme.spacing.sm,
+  },
+  mealMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexWrap: 'wrap',
+    marginBottom: darkTheme.spacing.md,
   },
   mealMetaText: {
     fontSize: darkTheme.typography.body3.fontSize,
     color: darkTheme.colors.textSecondary,
+    marginRight: darkTheme.spacing.sm,
   },
-  mealNutrition: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: darkTheme.spacing.sm,
-  },
-  nutritionLabel: {
-    fontSize: darkTheme.typography.caption.fontSize,
-    color: darkTheme.colors.textDisabled,
-  },
-  nutritionValue: {
-    fontSize: darkTheme.typography.body3.fontSize,
-    fontWeight: '500' as const,
-    color: darkTheme.colors.textPrimary,
-  },
-  mealTags: {
+  tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-  },
-  tag: {
-    backgroundColor: darkTheme.colors.primary,
-    color: darkTheme.colors.textOnPrimary,
-    fontSize: darkTheme.typography.caption.fontSize,
-    paddingHorizontal: darkTheme.spacing.xs,
-    paddingVertical: darkTheme.spacing.xs,
-    borderRadius: darkTheme.borderRadius.sm,
-    marginRight: darkTheme.spacing.xs,
-    marginBottom: darkTheme.spacing.xs,
-  },
-  emptyState: {
-    fontSize: darkTheme.typography.body2.fontSize,
-    color: darkTheme.colors.textDisabled,
-    textAlign: 'center',
-    paddingVertical: darkTheme.spacing.lg,
+    gap: darkTheme.spacing.sm,
   },
   loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 80,
+    gap: darkTheme.spacing.lg,
   },
   loadingText: {
-    fontSize: darkTheme.typography.h5.fontSize,
-    color: darkTheme.colors.textPrimary,
+    fontSize: darkTheme.typography.body2.fontSize,
+    color: darkTheme.colors.textSecondary,
   },
-  // Modal styles
   modalBackground: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'flex-end',
   },
   modalContent: {
-    width: '90%',
-    maxWidth: 400,
+    height: '88%',
     backgroundColor: darkTheme.colors.surface,
-    borderRadius: darkTheme.borderRadius.lg,
-    padding: darkTheme.spacing.lg,
+    borderTopLeftRadius: darkTheme.borderRadius.xl,
+    borderTopRightRadius: darkTheme.borderRadius.xl,
+    overflow: 'hidden',
   },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: darkTheme.spacing.md,
-  },
-  modalTitle: {
-    fontSize: darkTheme.typography.h5.fontSize,
-    fontWeight: '600' as const,
-    color: darkTheme.colors.textPrimary,
-  },
-  modalCloseButton: {
-    padding: darkTheme.spacing.xs,
-  },
-  modalCloseText: {
-    fontSize: darkTheme.typography.h6.fontSize,
-    color: darkTheme.colors.textDisabled,
-  },
-  modalBody: {
-  },
-  detailImageContainer: {
+  detailImage: {
     width: '100%',
-    height: 200,
-    marginBottom: darkTheme.spacing.md,
-  },
-  detailImagePlaceholder: {
-    flex: 1,
+    height: 210,
     backgroundColor: darkTheme.colors.surfaceVariant,
-    justifyContent: 'center',
+  },
+  modalClose: {
+    position: 'absolute',
+    top: darkTheme.spacing.lg,
+    right: darkTheme.spacing.lg,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(10, 14, 19, 0.7)',
     alignItems: 'center',
-    borderRadius: darkTheme.borderRadius.md,
+    justifyContent: 'center',
   },
-  detailImageText: {
-    fontSize: darkTheme.typography.caption.fontSize,
-    color: darkTheme.colors.textDisabled,
+  detailScroll: {
+    flex: 1,
   },
-  detailInfo: {
+  detailBody: {
+    padding: darkTheme.spacing.xl,
+    paddingBottom: darkTheme.spacing.xxxl,
   },
   detailTitle: {
-    fontSize: darkTheme.typography.h4.fontSize,
-    fontWeight: '600' as const,
+    fontSize: darkTheme.typography.h3.fontSize,
+    fontWeight: darkTheme.typography.h3.fontWeight,
     color: darkTheme.colors.textPrimary,
     marginBottom: darkTheme.spacing.sm,
   },
-  detailMeta: {
+  macroRow: {
     flexDirection: 'row',
-    marginBottom: darkTheme.spacing.md,
+    gap: darkTheme.spacing.sm,
+    marginBottom: darkTheme.spacing.lg,
   },
-  detailMetaText: {
-    fontSize: darkTheme.typography.body3.fontSize,
-    color: darkTheme.colors.textSecondary,
+  macroPill: {
+    flex: 1,
+    backgroundColor: darkTheme.colors.surfaceVariant,
+    borderRadius: darkTheme.borderRadius.md,
+    paddingVertical: darkTheme.spacing.md,
+    alignItems: 'center',
+    gap: 3,
   },
-  detailNutrition: {
-    marginVertical: darkTheme.spacing.md,
+  macroDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  nutritionSectionTitle: {
+  macroPillValue: {
     fontSize: darkTheme.typography.body2.fontSize,
-    fontWeight: '600' as const,
+    fontWeight: '700',
     color: darkTheme.colors.textPrimary,
-    marginBottom: darkTheme.spacing.sm,
   },
-  nutritionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: darkTheme.spacing.xs,
+  macroPillLabel: {
+    fontSize: darkTheme.typography.caption.fontSize,
+    color: darkTheme.colors.textSecondary,
   },
   detailSectionTitle: {
-    fontSize: darkTheme.typography.body2.fontSize,
-    fontWeight: '600' as const,
+    fontSize: darkTheme.typography.h5.fontSize,
+    fontWeight: '700',
     color: darkTheme.colors.textPrimary,
-    marginVertical: darkTheme.spacing.md,
+    marginTop: darkTheme.spacing.lg,
+    marginBottom: darkTheme.spacing.md,
   },
-  ingredientsList: {
-  },
-  ingredientItem: {
+  ingredientRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: darkTheme.spacing.xs,
+    alignItems: 'center',
+    gap: darkTheme.spacing.sm,
+    paddingVertical: 6,
   },
-  ingredientText: {
+  ingredientName: {
+    flex: 1,
+    fontSize: darkTheme.typography.body2.fontSize,
+    color: darkTheme.colors.textPrimary,
+  },
+  ingredientQty: {
     fontSize: darkTheme.typography.body3.fontSize,
     color: darkTheme.colors.textSecondary,
   },
-  instructionsList: {
+  instructionRow: {
+    flexDirection: 'row',
+    gap: darkTheme.spacing.md,
+    marginBottom: darkTheme.spacing.md,
   },
-  instructionItem: {
-    marginVertical: darkTheme.spacing.sm,
+  stepBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  instructionNumber: {
-    fontSize: darkTheme.typography.body3.fontSize,
+  stepBadgeText: {
+    fontSize: darkTheme.typography.caption.fontSize,
+    fontWeight: '700',
     color: darkTheme.colors.primary,
-    fontWeight: '600' as const,
-    marginRight: darkTheme.spacing.sm,
-    minWidth: 20,
   },
   instructionText: {
-    fontSize: darkTheme.typography.body3.fontSize,
+    flex: 1,
+    fontSize: darkTheme.typography.body2.fontSize,
     color: darkTheme.colors.textSecondary,
+    lineHeight: 21,
   },
-  detailTags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: darkTheme.spacing.md,
+  detailCta: {
+    marginTop: darkTheme.spacing.xl,
   },
 });
 
