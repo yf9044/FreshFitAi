@@ -1,133 +1,213 @@
-import React from 'react';
-import { View, Text, FlatList, Image, Dimensions, StyleSheet } from 'react-native';
+import { useMemo } from 'react';
+import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { Card } from '../../components/ui/Card';
 import { PrimaryButton } from '../../components/ui/buttons/PrimaryButton';
+import { ProgressRing } from '../../components/ui/ProgressRing';
+import { ProgressBar } from '../../components/ui/ProgressBar';
+import { SectionHeader } from '../../components/ui/SectionHeader';
+import { IconBadge } from '../../components/ui/IconBadge';
+import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { mockUser } from '../../mockData';
+import { useAppStore } from '../../store/useAppStore';
 import { darkTheme } from '../../themes/darkTheme';
+import { daysUntilExpiry, formatExpiry } from '../../utils/dates';
 
-const { width } = Dimensions.get('window');
+const CALORIES_EATEN = 1240;
+const CALORIES_TARGET = 2200;
+
+const MACROS = [
+  { label: 'Protein', current: 98, target: 150, unit: 'g', color: darkTheme.colors.primary },
+  { label: 'Carbs', current: 180, target: 220, unit: 'g', color: darkTheme.colors.secondary },
+  { label: 'Fat', current: 65, target: 70, unit: 'g', color: darkTheme.colors.accent },
+];
+
+const QUICK_STATS = [
+  { label: 'Steps', value: '8,240', icon: 'footsteps' as const, color: darkTheme.colors.secondary },
+  { label: 'Sleep', value: '7h 12m', icon: 'moon' as const, color: darkTheme.colors.purple },
+  { label: 'Recovery', value: '85%', icon: 'heart' as const, color: darkTheme.colors.pink },
+  { label: 'Water', value: '6 / 8', icon: 'water' as const, color: darkTheme.colors.secondary },
+];
 
 const HomeScreen = () => {
-  // Mock data for dashboard
-  const dashboardStats = [
-    { label: 'Calories Eaten', value: '1,240 / 2,200', icon: 'fire', color: '#FF6B35' },
-    { label: 'Calories Remaining', value: '960 kcal', icon: 'remove-circle', color: '#00C853' },
-    { label: 'Protein', value: '98g / 150g', icon: 'egg', color: '#FF6B35' },
-    { label: 'Carbs', value: '180g / 220g', icon: 'bread-slice', color: '#FF6B35' },
-    { label: 'Fat', value: '65g / 70g', icon: 'avocado', color: '#FF6B35' },
-    { label: 'Steps', value: '8,240 / 10,000', icon: 'walk', color: '#0066FF' },
-    { label: 'Sleep', value: '7h 12m', icon: 'moon', color: '#9D4EDD' },
-    { label: 'Recovery', value: '85%', icon: 'pulse', color: '#00C853' },
-    { label: 'Water', value: '6 / 8 glasses', icon: 'droplet', color: '#33B5E5' },
-  ];
+  const navigation = useNavigation();
+  const fridgeItems = useAppStore((state) => state.fridgeItems);
 
-  const expiringSoon = [
-    { name: 'Milk', expiry: 'Tomorrow', quantity: '1L' },
-    { name: 'Spinach', expiry: 'In 2 days', quantity: '200g' }
-  ];
+  const expiringSoon = useMemo(
+    () =>
+      fridgeItems
+        .filter((item) => daysUntilExpiry(item.expiryDate) <= 2)
+        .sort((a, b) => daysUntilExpiry(a.expiryDate) - daysUntilExpiry(b.expiryDate))
+        .slice(0, 3),
+    [fridgeItems]
+  );
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <View style={styles.container}>
+    <ScreenContainer>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.greeting}>Good morning, {mockUser.name.split(' ')[0]}!</Text>
-        <Text style={styles.subtitle}>Let's make today count</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.greeting}>
+            {greeting}, {mockUser.name.split(' ')[0]}
+          </Text>
+          <Text style={styles.subtitle}>Let&apos;s make today count</Text>
+        </View>
+        <TouchableOpacity activeOpacity={0.8}>
+          <Image source={{ uri: mockUser.avatar }} style={styles.avatar} />
+        </TouchableOpacity>
       </View>
 
-      {/* Stats Grid */}
-      <View style={styles.statsSection}>
-        <Text style={styles.sectionTitle}>Today's Overview</Text>
-        <View style={styles.statsGrid}>
-          {dashboardStats.map((stat, index) => (
-            <View key={index} style={[styles.statCard, { borderLeftWidth: 4, borderLeftColor: stat.color }]}>
-              <View style={styles.statIcon}>
-                {/* Placeholder for icon - in real app would use vector icons */}
-                <View style={{ width: 24, height: 24, backgroundColor: stat.color, borderRadius: 6 }} />
-              </View>
-              <View style={styles.statContent}>
-                <Text style={styles.statLabel}>{stat.label}</Text>
-                <Text style={styles.statValue}>{stat.value}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Expiring Soon Section */}
-      <View style={styles.expiringSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Expiring Soon</Text>
-          <Text style={styles.viewAll}>View All →</Text>
-        </View>
-        {expiringSoon.length > 0 ? (
-          <View style={styles.expiringList}>
-            {expiringSoon.map((item, index) => (
-              <View key={index} style={styles.expiringItem}>
-                <Text style={styles.expiringItemName}>{item.name}</Text>
-                <View style={styles.expiringItemDetails}>
-                  <Text style={styles.expiringItemText}>{item.expiry}</Text>
-                  <Text style={styles.expiringItemText}>{item.quantity}</Text>
+      {/* Calories hero card */}
+      <View style={styles.section}>
+        <Card gradient={darkTheme.gradients.hero} style={styles.heroCard}>
+          <View style={styles.heroLeft}>
+            <ProgressRing
+              progress={CALORIES_EATEN / CALORIES_TARGET}
+              size={128}
+              strokeWidth={11}
+              color={darkTheme.colors.primary}
+              value={`${CALORIES_TARGET - CALORIES_EATEN}`}
+              label="kcal left"
+            />
+          </View>
+          <View style={styles.heroRight}>
+            {MACROS.map((macro) => (
+              <View key={macro.label} style={styles.macroRow}>
+                <View style={styles.macroLabels}>
+                  <Text style={styles.macroName}>{macro.label}</Text>
+                  <Text style={styles.macroValue}>
+                    {macro.current}
+                    <Text style={styles.macroTarget}>
+                      {' '}
+                      / {macro.target}
+                      {macro.unit}
+                    </Text>
+                  </Text>
                 </View>
+                <ProgressBar progress={macro.current / macro.target} color={macro.color} />
               </View>
             ))}
           </View>
+        </Card>
+      </View>
+
+      {/* Quick stats */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.statsScroll}
+        contentContainerStyle={styles.statsRow}
+      >
+        {QUICK_STATS.map((stat) => (
+          <Card key={stat.label} style={styles.statCard} padding={darkTheme.spacing.md}>
+            <IconBadge icon={stat.icon} color={stat.color} size={36} />
+            <Text style={styles.statValue}>{stat.value}</Text>
+            <Text style={styles.statLabel}>{stat.label}</Text>
+          </Card>
+        ))}
+      </ScrollView>
+
+      {/* Expiring soon */}
+      <View style={styles.section}>
+        <SectionHeader
+          title="Expiring Soon"
+          actionLabel="View all"
+          onAction={() => navigation.navigate('Fridge' as never)}
+        />
+        {expiringSoon.length > 0 ? (
+          <Card padding={0}>
+            {expiringSoon.map((item, index) => (
+              <View
+                key={item.id}
+                style={[styles.expiringItem, index > 0 && styles.expiringItemBorder]}
+              >
+                <IconBadge icon="leaf" color={darkTheme.colors.warning} size={36} />
+                <View style={styles.expiringInfo}>
+                  <Text style={styles.expiringName}>{item.name}</Text>
+                  <Text style={styles.expiringMeta}>
+                    {item.quantity} {item.unit}
+                  </Text>
+                </View>
+                <View style={styles.expiryPill}>
+                  <Text style={styles.expiryPillText}>{formatExpiry(item.expiryDate)}</Text>
+                </View>
+              </View>
+            ))}
+          </Card>
         ) : (
-          <Text style={styles.emptyState}>No food expiring soon</Text>
+          <Card>
+            <Text style={styles.emptyState}>No food expiring soon — nice work!</Text>
+          </Card>
         )}
       </View>
 
-      {/* AI Suggestion Section */}
-      <View style={styles.suggestionSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>AI Suggestion</Text>
-        </View>
-        <Card style={styles.suggestionCard}>
-          <View style={styles.suggestionContent}>
-            <Text style={styles.suggestionTitle}>High-Protein Chicken Stir Fry</Text>
-            <Text style={styles.suggestionSubtitle}>Uses expiring chicken & broccoli • 25 min</Text>
-            <Text style={styles.suggestionText}>Reduce food waste while hitting your protein goals</Text>
-            <PrimaryButton 
-              title="Generate Meal Plan" 
-              onPress={() => {/* Navigate to meal generation */}}
-            />
+      {/* AI suggestion */}
+      <View style={styles.section}>
+        <SectionHeader title="AI Suggestion" />
+        <Card gradient={darkTheme.gradients.card}>
+          <View style={styles.suggestionHeader}>
+            <IconBadge icon="sparkles" color={darkTheme.colors.primary} size={40} />
+            <View style={styles.suggestionHeaderText}>
+              <Text style={styles.cardTitle}>High-Protein Chicken Stir Fry</Text>
+              <Text style={styles.cardMeta}>Uses expiring chicken & broccoli · 25 min</Text>
+            </View>
           </View>
+          <Text style={styles.cardBody}>
+            Reduce food waste while hitting your protein goals.
+          </Text>
+          <PrimaryButton
+            title="Generate Meal Plan"
+            icon="restaurant"
+            onPress={() => navigation.navigate('Meals' as never)}
+          />
         </Card>
       </View>
 
-      {/* Suggested Workout Section */}
-      <View style={styles.workoutSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Suggested Workout</Text>
-        </View>
-        <Card style={styles.workoutCard}>
-          <View style={styles.workoutContent}>
-            <Text style={styles.workoutTitle}>20-Minute HIIT Session</Text>
-            <Text style={styles.workoutSubtitle}>Based on your recovery score</Text>
-            <Text style={styles.workoutText}>85% recovery - perfect for high intensity</Text>
-            <PrimaryButton 
-              title="Start Workout" 
-              onPress={() => {/* Navigate to workout tracking */}}
-            />
+      {/* Suggested workout */}
+      <View style={styles.section}>
+        <SectionHeader title="Suggested Workout" />
+        <Card gradient={darkTheme.gradients.card}>
+          <View style={styles.suggestionHeader}>
+            <IconBadge icon="barbell" color={darkTheme.colors.accent} size={40} />
+            <View style={styles.suggestionHeaderText}>
+              <Text style={styles.cardTitle}>20-Minute HIIT Session</Text>
+              <Text style={styles.cardMeta}>Based on your recovery score</Text>
+            </View>
           </View>
+          <View style={styles.recoveryRow}>
+            <Ionicons name="flash" size={14} color={darkTheme.colors.primary} />
+            <Text style={styles.cardBodyInline}>85% recovery — perfect for high intensity</Text>
+          </View>
+          <PrimaryButton
+            title="Start Workout"
+            icon="play"
+            onPress={() => navigation.navigate('Track' as never)}
+          />
         </Card>
       </View>
-    </View>
+    </ScreenContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: darkTheme.colors.background,
-  },
   header: {
-    paddingHorizontal: darkTheme.spacing.lg,
-    paddingTop: darkTheme.spacing.xxxl + 20, // Account for status bar
-    paddingBottom: darkTheme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: darkTheme.spacing.xl,
+    paddingBottom: darkTheme.spacing.lg,
+  },
+  headerText: {
+    flex: 1,
   },
   greeting: {
     fontSize: darkTheme.typography.h2.fontSize,
-    fontWeight: '600' as const,
+    fontWeight: darkTheme.typography.h2.fontWeight,
+    letterSpacing: darkTheme.typography.h2.letterSpacing,
     color: darkTheme.colors.textPrimary,
   },
   subtitle: {
@@ -135,132 +215,144 @@ const styles = StyleSheet.create({
     color: darkTheme.colors.textSecondary,
     marginTop: darkTheme.spacing.xs,
   },
-  statsSection: {
-    paddingHorizontal: darkTheme.spacing.lg,
-    marginBottom: darkTheme.spacing.lg,
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 2,
+    borderColor: darkTheme.colors.primary,
   },
-  sectionTitle: {
-    fontSize: darkTheme.typography.h4.fontSize,
-    fontWeight: '600' as const,
-    color: darkTheme.colors.textPrimary,
-    marginBottom: darkTheme.spacing.sm,
+  section: {
+    paddingHorizontal: darkTheme.spacing.xl,
+    marginBottom: darkTheme.spacing.xxl,
   },
-  statsGrid: {
+  heroCard: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: darkTheme.spacing.xl,
+  },
+  heroLeft: {
+    alignItems: 'center',
+  },
+  heroRight: {
+    flex: 1,
+    gap: darkTheme.spacing.md,
+  },
+  macroRow: {
+    gap: 6,
+  },
+  macroLabels: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'baseline',
+  },
+  macroName: {
+    fontSize: darkTheme.typography.body3.fontSize,
+    fontWeight: '600',
+    color: darkTheme.colors.textSecondary,
+  },
+  macroValue: {
+    fontSize: darkTheme.typography.body3.fontSize,
+    fontWeight: '700',
+    color: darkTheme.colors.textPrimary,
+  },
+  macroTarget: {
+    fontWeight: '400',
+    color: darkTheme.colors.textDisabled,
+  },
+  statsScroll: {
+    marginBottom: darkTheme.spacing.xxl,
+  },
+  statsRow: {
+    paddingHorizontal: darkTheme.spacing.xl,
+    gap: darkTheme.spacing.md,
   },
   statCard: {
-    width: '48%',
-    backgroundColor: darkTheme.colors.surface,
-    borderRadius: darkTheme.borderRadius.md,
-    padding: darkTheme.spacing.md,
-    marginBottom: darkTheme.spacing.sm,
-  },
-  statIcon: {
-    width: 24,
-    height: 24,
-    marginRight: darkTheme.spacing.sm,
-  },
-  statContent: {
-    flex: 1,
-  },
-  statLabel: {
-    fontSize: darkTheme.typography.caption.fontSize,
-    color: darkTheme.colors.textDisabled,
+    width: 108,
+    alignItems: 'flex-start',
+    gap: darkTheme.spacing.sm,
   },
   statValue: {
     fontSize: darkTheme.typography.h5.fontSize,
-    fontWeight: '600' as const,
+    fontWeight: '700',
     color: darkTheme.colors.textPrimary,
   },
-  expiringSection: {
-    paddingHorizontal: darkTheme.spacing.lg,
-    marginBottom: darkTheme.spacing.lg,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: darkTheme.spacing.md,
-  },
-  viewAll: {
+  statLabel: {
     fontSize: darkTheme.typography.caption.fontSize,
-    color: darkTheme.colors.primary,
-  },
-  expiringList: {
-    gap: darkTheme.spacing.sm,
+    color: darkTheme.colors.textSecondary,
   },
   expiringItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: darkTheme.spacing.sm,
-    backgroundColor: darkTheme.colors.surfaceVariant,
-    borderRadius: darkTheme.borderRadius.sm,
+    gap: darkTheme.spacing.md,
+    padding: darkTheme.spacing.lg,
   },
-  expiringItemName: {
+  expiringItemBorder: {
+    borderTopWidth: 1,
+    borderTopColor: darkTheme.colors.border,
+  },
+  expiringInfo: {
+    flex: 1,
+  },
+  expiringName: {
     fontSize: darkTheme.typography.body2.fontSize,
-    fontWeight: '500' as const,
+    fontWeight: '600',
     color: darkTheme.colors.textPrimary,
   },
-  expiringItemDetails: {
-    flexDirection: 'row',
-    gap: darkTheme.spacing.md,
-  },
-  expiringItemText: {
+  expiringMeta: {
     fontSize: darkTheme.typography.body3.fontSize,
     color: darkTheme.colors.textSecondary,
+    marginTop: 2,
   },
-  suggestionSection: {
-    paddingHorizontal: darkTheme.spacing.lg,
+  expiryPill: {
+    backgroundColor: 'rgba(250, 204, 21, 0.12)',
+    paddingHorizontal: darkTheme.spacing.md,
+    paddingVertical: 5,
+    borderRadius: darkTheme.borderRadius.pill,
+  },
+  expiryPillText: {
+    fontSize: darkTheme.typography.caption.fontSize,
+    fontWeight: '600',
+    color: darkTheme.colors.warning,
+  },
+  emptyState: {
+    fontSize: darkTheme.typography.body2.fontSize,
+    color: darkTheme.colors.textSecondary,
+    textAlign: 'center',
+  },
+  suggestionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: darkTheme.spacing.md,
+    marginBottom: darkTheme.spacing.md,
+  },
+  suggestionHeaderText: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: darkTheme.typography.h5.fontSize,
+    fontWeight: '700',
+    color: darkTheme.colors.textPrimary,
+  },
+  cardMeta: {
+    fontSize: darkTheme.typography.body3.fontSize,
+    color: darkTheme.colors.textSecondary,
+    marginTop: 2,
+  },
+  cardBody: {
+    fontSize: darkTheme.typography.body3.fontSize,
+    color: darkTheme.colors.textSecondary,
     marginBottom: darkTheme.spacing.lg,
   },
-  suggestionCard: {
-    marginTop: darkTheme.spacing.md,
+  recoveryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: darkTheme.spacing.lg,
   },
-  suggestionContent: {
-    padding: darkTheme.spacing.md,
-  },
-  suggestionTitle: {
-    fontSize: darkTheme.typography.h5.fontSize,
-    fontWeight: '600' as const,
-    color: darkTheme.colors.textPrimary,
-  },
-  suggestionSubtitle: {
+  cardBodyInline: {
     fontSize: darkTheme.typography.body3.fontSize,
     color: darkTheme.colors.textSecondary,
-    marginVertical: darkTheme.spacing.xs,
-  },
-  suggestionText: {
-    fontSize: darkTheme.typography.body3.fontSize,
-    color: darkTheme.colors.textSecondary,
-    marginBottom: darkTheme.spacing.md,
-  },
-  workoutSection: {
-    paddingHorizontal: darkTheme.spacing.lg,
-    marginBottom: darkTheme.spacing.xxxl,
-  },
-  workoutCard: {
-    marginTop: darkTheme.spacing.md,
-  },
-  workoutContent: {
-    padding: darkTheme.spacing.md,
-  },
-  workoutTitle: {
-    fontSize: darkTheme.typography.h5.fontSize,
-    fontWeight: '600' as const,
-    color: darkTheme.colors.textPrimary,
-  },
-  workoutSubtitle: {
-    fontSize: darkTheme.typography.body3.fontSize,
-    color: darkTheme.colors.textSecondary,
-    marginVertical: darkTheme.spacing.xs,
-  },
-  workoutText: {
-    fontSize: darkTheme.typography.body3.fontSize,
-    color: darkTheme.colors.textSecondary,
-    marginBottom: darkTheme.spacing.md,
   },
 });
 

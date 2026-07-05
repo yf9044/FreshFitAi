@@ -1,50 +1,40 @@
-import { View, StyleSheet, Platform } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { darkTheme } from '../../themes/darkTheme';
 
 interface CardProps {
   children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
   padding?: number;
-  marginBottom?: number;
-  elevation?: number;
+  gradient?: readonly [string, string];
 }
 
-export const Card = ({ 
-  children, 
-  padding = darkTheme.spacing.md,
-  marginBottom = 0,
-  elevation = 0
-}: CardProps) => {
-  return (
-    <View style={[
-      styles.card,
-      { 
-        padding,
-        marginBottom,
-        ...(elevation > 0 && { 
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.25,
-          shadowRadius: 3.84,
-          elevation
-        })
-      }
-    ]}>
-      {children}
-    </View>
-  );
+export const Card = ({ children, style, padding = darkTheme.spacing.lg, gradient }: CardProps) => {
+  if (gradient) {
+    return (
+      <LinearGradient
+        colors={[gradient[0], gradient[1]]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.card, { padding }, style]}
+      >
+        {children}
+      </LinearGradient>
+    );
+  }
+
+  return <View style={[styles.card, styles.solid, { padding }, style]}>{children}</View>;
 };
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: darkTheme.colors.glassBackground,
-    borderRadius: darkTheme.borderRadius.lg,
+    borderRadius: darkTheme.borderRadius.xl,
     borderWidth: 1,
     borderColor: darkTheme.colors.glassBorder,
-    ...Platform.select({
-      web: {
-        backdropFilter: 'blur(10px)',
-      },
-      default: {}
-    })
-  }
+    overflow: 'hidden',
+  },
+  solid: {
+    backgroundColor: darkTheme.colors.surface,
+  },
 });
